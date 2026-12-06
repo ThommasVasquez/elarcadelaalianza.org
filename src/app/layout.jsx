@@ -33,11 +33,10 @@ export default function RootLayout({ children }) {
       <body>
         {children}
         {/* Invitación «Cena bajo las estrellas» (4ª edición). Deja de mostrarse sola el 12/12/2026. */}
-        {/* TODO: reemplazar data-href por el enlace real de inscripción */}
         <Script
           src="/cena-modal/cena-modal.js"
           strategy="afterInteractive"
-          data-href="#"
+          data-href="https://wa.me/19547071750"
           data-donate-href="https://checkout.wompi.co/l/VPOS_zoXzgj"
           data-delay="5"
           data-snooze-days="0"
