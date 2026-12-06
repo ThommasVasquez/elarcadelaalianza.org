@@ -39,7 +39,7 @@ export default function RootLayout({ children }) {
           strategy="afterInteractive"
           data-href="#"
           data-delay="5"
-          data-snooze-days="7"
+          data-snooze-days="0"
         />
       </body>
     </html>
