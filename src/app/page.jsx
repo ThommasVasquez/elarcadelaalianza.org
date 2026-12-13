@@ -16,6 +16,7 @@ import {
   GOBIERNO_INSTITUCIONAL,
   LEGAL_DOCUMENTS,
 } from './foundationData';
+import CenaVoluntariosSection from './CenaVoluntariosSection';
 
 export default function ArcaDeLaAlianzaPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -351,6 +352,7 @@ export default function ArcaDeLaAlianzaPage() {
             <a href="#services" className="nav-item">Dimensiones</a>
             <a href="#timeline" className="nav-item">Trayectoria</a>
             <a href="#people" className="nav-item">Gobierno</a>
+            <a href="#voluntarios-cena" className="nav-item">Voluntarios</a>
             <a href="#contact" className="nav-item">Contacto</a>
           </div>
           <button
@@ -1132,7 +1134,10 @@ export default function ArcaDeLaAlianzaPage() {
           </div>
         </section>
 
-        {/* 7. FOOTER SECTION: CONTACTO & POLÍTICAS (Deep Midnight Navy, 100vh Sticky Slide) */}
+        {/* 7. VOLUNTARIOS: CENA BAJO LAS ESTRELLAS (Opción A + Modal de Registro) */}
+        <CenaVoluntariosSection />
+
+        {/* 8. FOOTER SECTION: CONTACTO & POLÍTICAS (Deep Midnight Navy, 100vh Sticky Slide) */}
         <footer ref={footerRef} className="section footer-section" id="contact" style={{ backgroundColor: '#070A18' }}>
           <div className="footer-huge-wordmark">
             <h1 ref={giantMavkaRef} className="giant-mavka" style={{ color: '#ffffff' }}>
