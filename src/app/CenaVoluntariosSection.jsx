@@ -10,6 +10,10 @@ const PHOTOS_DRIVE_URL =
   process.env.NEXT_PUBLIC_CENA_DRIVE_PHOTOS_URL ||
   'https://cena-estrellas-drive.energysoftmedia.workers.dev';
 
+const PHOTOS_PUBLIC_GALLERY_URL =
+  process.env.NEXT_PUBLIC_CENA_DRIVE_GALLERY_URL ||
+  'https://powermail.energysoftmedia.com/d/hW9RQvf79scC5ujuanbNGhBATUFvM5fj';
+
 const PHOTOS_API_BASE = PHOTOS_DRIVE_URL.replace(/\/$/, '');
 const FORM_SUBMIT_ENDPOINT =
   process.env.NEXT_PUBLIC_CENA_FORM_ENDPOINT ||
@@ -695,21 +699,30 @@ export default function CenaVoluntariosSection() {
 
                   <div className="cena-reg-success-actions">
                     <a
-                      href={PHOTOS_DRIVE_URL}
+                      href={PHOTOS_PUBLIC_GALLERY_URL}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="cena-vol-cta-primary"
                     >
-                      Subir fotos y videos ↗
+                      Ver carpeta de fotos ↗
                     </a>
-                    <button
-                      type="button"
-                      onClick={handleResetAndClose}
+                    <a
+                      href={PHOTOS_DRIVE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="cena-vol-cta-secondary"
                     >
-                      Cerrar ventana
-                    </button>
+                      Subir más fotos ↗
+                    </a>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={handleResetAndClose}
+                    className="cena-reg-text-btn"
+                  >
+                    Cerrar ventana
+                  </button>
                 </div>
               ) : (
                 <form
@@ -1137,14 +1150,44 @@ export default function CenaVoluntariosSection() {
                           </label>
 
                           <a
+                            href={PHOTOS_PUBLIC_GALLERY_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="cena-vol-cta-secondary"
+                          >
+                            Ver carpeta de fotos ↗
+                          </a>
+
+                          <a
                             href={PHOTOS_DRIVE_URL}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="cena-vol-cta-secondary"
                           >
-                            Abrir enlace de la carpeta ↗
+                            Abrir portal de subida ↗
                           </a>
                         </div>
+
+                        {uploads.some((u) => u.status === 'done') && (
+                          <div className="cena-reg-upload-item">
+                            <span className="status-ok">
+                              ✓ Fotos guardadas en Powermail Drive
+                            </span>
+                            <a
+                              href={PHOTOS_PUBLIC_GALLERY_URL}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{
+                                color: '#F2B544',
+                                fontWeight: 700,
+                                textDecoration: 'underline',
+                                flexShrink: 0,
+                              }}
+                            >
+                              Ver en el Drive ↗
+                            </a>
+                          </div>
+                        )}
 
                         {uploads.length > 0 && (
                           <div className="cena-reg-upload-list">
