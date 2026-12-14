@@ -10,10 +10,11 @@ const PHOTOS_DRIVE_URL =
   process.env.NEXT_PUBLIC_CENA_DRIVE_PHOTOS_URL ||
   'https://cena-estrellas-drive.energysoftmedia.workers.dev';
 
-const PHOTOS_UPLOAD_API = `${PHOTOS_DRIVE_URL.replace(/\/$/, '')}/api/upload`;
+const PHOTOS_API_BASE = PHOTOS_DRIVE_URL.replace(/\/$/, '');
 const FORM_SUBMIT_ENDPOINT =
   process.env.NEXT_PUBLIC_CENA_FORM_ENDPOINT ||
-  `${PHOTOS_DRIVE_URL.replace(/\/$/, '')}/api/registro`;
+  `${PHOTOS_API_BASE}/api/registro`;
+const UPLOAD_CHUNK_BYTES = 8 * 1024 * 1024; // 8 MB por fragmento para videos grandes
 const WOMPI_DONATE_URL = 'https://checkout.wompi.co/l/VPOS_zoXzgj';
 
 const INITIAL_FORM = {
@@ -275,32 +276,115 @@ export default function CenaVoluntariosSection() {
     }
   };
 
+  const uploadFileToDrive = async (file, uploaderName, onProgress) => {
+    if (file.size <= 15 * 1024 * 1024) {
+      onProgress('Subiendo...');
+      const res = await fetch(`${PHOTOS_API_BASE}/api/upload-raw`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': file.type || 'application/octet-stream',
+          'X-File-Name': encodeURIComponent(file.name),
+          'X-File-Type': file.type || '',
+          'X-Uploader-Name': encodeURIComponent(uploaderName || ''),
+        },
+        body: file,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || `Error HTTP ${res.status}`);
+      }
+      return data;
+    }
+
+    onProgress('Preparando...');
+    const startRes = await fetch(`${PHOTOS_API_BASE}/api/multipart/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fileName: file.name,
+        fileType: file.type || '',
+        fileSize: file.size,
+        uploaderName: uploaderName || '',
+      }),
+    });
+    const startData = await startRes.json().catch(() => ({}));
+    if (!startRes.ok || !startData.ok) {
+      throw new Error(startData.error || 'No se pudo iniciar la subida');
+    }
+
+    const { uploadId, itemId, finalName, contentType } = startData;
+    const totalParts = Math.ceil(file.size / UPLOAD_CHUNK_BYTES);
+    const parts = [];
+
+    for (let partNumber = 1; partNumber <= totalParts; partNumber++) {
+      const start = (partNumber - 1) * UPLOAD_CHUNK_BYTES;
+      const end = Math.min(start + UPLOAD_CHUNK_BYTES, file.size);
+      const chunk = file.slice(start, end);
+      const pct = Math.round(((partNumber - 1) / totalParts) * 100);
+      onProgress(`Subiendo ${pct}%...`);
+
+      const partRes = await fetch(
+        `${PHOTOS_API_BASE}/api/multipart/part?uploadId=${encodeURIComponent(
+          uploadId
+        )}&itemId=${encodeURIComponent(itemId)}&partNumber=${partNumber}`,
+        { method: 'PUT', body: chunk }
+      );
+      const partData = await partRes.json().catch(() => ({}));
+      if (!partRes.ok || !partData.ok) {
+        throw new Error(partData.error || `Error en parte ${partNumber}`);
+      }
+      parts.push({ partNumber, etag: partData.etag });
+    }
+
+    onProgress('Finalizando...');
+    const completeRes = await fetch(
+      `${PHOTOS_API_BASE}/api/multipart/complete`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          uploadId,
+          itemId,
+          finalName,
+          contentType,
+          size: file.size,
+          parts,
+        }),
+      }
+    );
+    const completeData = await completeRes.json().catch(() => ({}));
+    if (!completeRes.ok || !completeData.ok) {
+      throw new Error(completeData.error || 'No se pudo completar la subida');
+    }
+    return completeData;
+  };
+
   const handleDirectUpload = async (fileList) => {
     if (!fileList || fileList.length === 0) return;
 
     const files = Array.from(fileList);
+    const uploaderName = form.fullName.trim();
+
     for (const file of files) {
       const tempId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       setUploads((prev) => [
-        { id: tempId, name: file.name, status: 'uploading' },
+        {
+          id: tempId,
+          name: file.name,
+          status: 'uploading',
+          progressLabel: 'Subiendo...',
+        },
         ...prev,
       ]);
 
-      const fd = new FormData();
-      fd.append('file', file);
-      if (form.fullName.trim()) {
-        fd.append('uploaderName', form.fullName.trim());
-      }
-
       try {
-        const res = await fetch(PHOTOS_UPLOAD_API, {
-          method: 'POST',
-          body: fd,
+        await uploadFileToDrive(file, uploaderName, (label) => {
+          setUploads((prev) =>
+            prev.map((item) =>
+              item.id === tempId ? { ...item, progressLabel: label } : item
+            )
+          );
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) {
-          throw new Error(data.error || 'No se pudo subir el archivo');
-        }
         setUploads((prev) =>
           prev.map((item) =>
             item.id === tempId ? { ...item, status: 'done' } : item
@@ -1074,7 +1158,7 @@ export default function CenaVoluntariosSection() {
                                 </span>
                                 {item.status === 'uploading' && (
                                   <span className="status-wait">
-                                    Subiendo...
+                                    {item.progressLabel || 'Subiendo...'}
                                   </span>
                                 )}
                                 {item.status === 'done' && (
