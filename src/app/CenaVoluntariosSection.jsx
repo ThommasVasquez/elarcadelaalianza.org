@@ -11,9 +11,10 @@ const PHOTOS_DRIVE_URL =
   'https://cena-estrellas-drive.energysoftmedia.workers.dev';
 
 const PHOTOS_UPLOAD_API = `${PHOTOS_DRIVE_URL.replace(/\/$/, '')}/api/upload`;
-const FORM_SUBMIT_ENDPOINT = process.env.NEXT_PUBLIC_CENA_FORM_ENDPOINT || '';
+const FORM_SUBMIT_ENDPOINT =
+  process.env.NEXT_PUBLIC_CENA_FORM_ENDPOINT ||
+  `${PHOTOS_DRIVE_URL.replace(/\/$/, '')}/api/registro`;
 const WOMPI_DONATE_URL = 'https://checkout.wompi.co/l/VPOS_zoXzgj';
-const WHATSAPP_NUMBER = '19547071750';
 
 const INITIAL_FORM = {
   fullName: '',
@@ -319,61 +320,6 @@ export default function CenaVoluntariosSection() {
     }
   };
 
-  const buildWhatsAppSummaryUrl = () => {
-    const lines = [
-      '*Cena bajo las estrellas — Registro de participantes*',
-      `• Nombre: ${form.fullName.trim()}`,
-      `• Celular / WhatsApp: ${form.phone.trim()}`,
-      `• Correo: ${form.email.trim()}`,
-    ];
-    if (form.city.trim()) lines.push(`• Ciudad: ${form.city.trim()}`);
-    lines.push(`• Participación: ${getParticipationLabel(form)}`);
-
-    if (form.participationTypes.includes('empresa')) {
-      lines.push(`• Empresa: ${form.companyName.trim()}`);
-      if (form.companyRole.trim()) {
-        lines.push(`• Cargo: ${form.companyRole.trim()}`);
-      }
-      if (form.companySupports.length > 0) {
-        const supports = form.companySupports
-          .map((s) =>
-            s === 'Otro' && form.companySupportOther.trim()
-              ? `Otro (${form.companySupportOther.trim()})`
-              : s
-          )
-          .join(', ');
-        lines.push(`• Tipo de apoyo: ${supports}`);
-      }
-    }
-
-    if (form.participationTypes.includes('voluntario')) {
-      const areas = form.volunteerAreas
-        .map((a) =>
-          a === 'Otro' && form.volunteerAreaOther.trim()
-            ? `Otro (${form.volunteerAreaOther.trim()})`
-            : a
-        )
-        .join(', ');
-      if (areas) lines.push(`• Área / tipo de apoyo: ${areas}`);
-    }
-
-    lines.push(`• ¿Participaría de nuevo?: ${form.participateAgain}`);
-    if (form.contactPreference) {
-      lines.push(`• Contacto preferido: ${form.contactPreference}`);
-    }
-    if (form.comments.trim()) {
-      lines.push(`• Comentarios: ${form.comments.trim()}`);
-    }
-    lines.push('• Autorización datos (Ley 1581 de 2012): Sí');
-    lines.push(
-      `• Autorización uso de fotos: ${form.photoConsent ? 'Sí' : 'No'}`
-    );
-
-    return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-      lines.join('\n')
-    )}`;
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     const validationError = validateCurrentSection();
@@ -393,18 +339,26 @@ export default function CenaVoluntariosSection() {
     };
 
     try {
-      if (FORM_SUBMIT_ENDPOINT) {
-        await fetch(FORM_SUBMIT_ENDPOINT, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
+      const res = await fetch(FORM_SUBMIT_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        throw new Error(
+          data.error || 'No se pudo guardar tu registro. Intenta nuevamente.'
+        );
       }
-    } catch {
-      // Mantiene la confirmación y opción de envío por WhatsApp
+      setSubmitted(true);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo guardar tu registro. Verifica tu conexión e intenta nuevamente.'
+      );
     } finally {
       setSubmitting(false);
-      setSubmitted(true);
     }
   };
 
@@ -616,9 +570,8 @@ export default function CenaVoluntariosSection() {
                   </h4>
                   <p className="cena-reg-success-text">
                     Tu registro para la <strong>Cena bajo las estrellas</strong>{' '}
-                    está listo. Envía el resumen por WhatsApp al equipo de
-                    coordinación para confirmar tu contacto para las próximas
-                    ediciones.
+                    quedó guardado con éxito. Nos mantendremos en contacto
+                    contigo para las próximas ediciones.
                   </p>
 
                   <div className="cena-reg-summary">
@@ -658,30 +611,21 @@ export default function CenaVoluntariosSection() {
 
                   <div className="cena-reg-success-actions">
                     <a
-                      href={buildWhatsAppSummaryUrl()}
+                      href={PHOTOS_DRIVE_URL}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="cena-vol-cta-primary"
                     >
-                      Enviar registro por WhatsApp →
+                      Subir fotos y videos ↗
                     </a>
-                    <a
-                      href={PHOTOS_DRIVE_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={handleResetAndClose}
                       className="cena-vol-cta-secondary"
                     >
-                      Abrir carpeta de fotos ↗
-                    </a>
+                      Cerrar ventana
+                    </button>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={handleResetAndClose}
-                    className="cena-reg-text-btn"
-                  >
-                    Cerrar ventana
-                  </button>
                 </div>
               ) : (
                 <form
