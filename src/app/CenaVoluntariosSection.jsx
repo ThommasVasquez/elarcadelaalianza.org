@@ -20,11 +20,11 @@ const INITIAL_FORM = {
   phone: '',
   email: '',
   city: '',
-  participationType: '',
+  participationTypes: [],
   participationOther: '',
   companyName: '',
   companyRole: '',
-  companySupport: '',
+  companySupports: [],
   companySupportOther: '',
   volunteerAreas: [],
   volunteerAreaOther: '',
@@ -61,6 +61,7 @@ const PARTICIPATION_OPTIONS = [
 const COMPANY_SUPPORT_OPTIONS = [
   'Patrocinio',
   'Donación en especie',
+  'Voluntariado',
   'Logística',
   'Otro',
 ];
@@ -71,6 +72,8 @@ const VOLUNTEER_AREA_OPTIONS = [
   'Logística',
   'Registro',
   'Fotografía',
+  'Donación en especie',
+  'Aporte económico',
   'Otro',
 ];
 
@@ -83,27 +86,24 @@ const SECTION_TITLES = {
   6: '¡Comparte tus fotos!',
 };
 
-function getFlowSections(participationType) {
-  if (participationType === 'empresa') return [1, 2, 3, 5, 6];
-  if (participationType === 'voluntario') return [1, 2, 4, 5, 6];
-  return [1, 2, 5, 6];
+function getFlowSections(participationTypes) {
+  const sections = [1, 2];
+  if (participationTypes.includes('empresa')) sections.push(3);
+  if (participationTypes.includes('voluntario')) sections.push(4);
+  sections.push(5, 6);
+  return sections;
 }
 
 function getParticipationLabel(form) {
-  switch (form.participationType) {
-    case 'empresa':
-      return 'En representación de una empresa u organización';
-    case 'voluntario':
-      return 'Como voluntario(a) individual';
-    case 'invitado':
-      return 'Como invitado(a) o asistente';
-    case 'otro':
-      return form.participationOther.trim()
-        ? `Otro (${form.participationOther.trim()})`
-        : 'Otro';
-    default:
-      return '';
-  }
+  const map = {
+    empresa: 'En representación de una empresa u organización',
+    voluntario: 'Como voluntario(a) individual',
+    invitado: 'Como invitado(a) o asistente',
+    otro: form.participationOther.trim()
+      ? `Otro (${form.participationOther.trim()})`
+      : 'Otro',
+  };
+  return form.participationTypes.map((id) => map[id] || id).join(', ');
 }
 
 export default function CenaVoluntariosSection() {
@@ -115,7 +115,7 @@ export default function CenaVoluntariosSection() {
   const [submitted, setSubmitted] = useState(false);
   const [uploads, setUploads] = useState([]);
 
-  const flowSections = getFlowSections(form.participationType);
+  const flowSections = getFlowSections(form.participationTypes);
   const currentStepIdx = Math.max(0, flowSections.indexOf(currentSection));
   const totalSteps = flowSections.length;
 
@@ -166,6 +166,31 @@ export default function CenaVoluntariosSection() {
     setIsModalOpen(false);
   };
 
+  const toggleParticipationType = (id) => {
+    setForm((prev) => {
+      const exists = prev.participationTypes.includes(id);
+      return {
+        ...prev,
+        participationTypes: exists
+          ? prev.participationTypes.filter((item) => item !== id)
+          : [...prev.participationTypes, id],
+      };
+    });
+    setError(null);
+  };
+
+  const toggleCompanySupport = (type) => {
+    setForm((prev) => {
+      const exists = prev.companySupports.includes(type);
+      return {
+        ...prev,
+        companySupports: exists
+          ? prev.companySupports.filter((item) => item !== type)
+          : [...prev.companySupports, type],
+      };
+    });
+  };
+
   const toggleVolunteerArea = (area) => {
     setForm((prev) => {
       const exists = prev.volunteerAreas.includes(area);
@@ -200,8 +225,8 @@ export default function CenaVoluntariosSection() {
     }
 
     if (currentSection === 2) {
-      if (!form.participationType) {
-        return 'Por favor selecciona cómo participaste en la Cena bajo las estrellas.';
+      if (form.participationTypes.length === 0) {
+        return 'Por favor selecciona al menos una forma en la que participaste en la Cena bajo las estrellas.';
       }
       return null;
     }
@@ -234,7 +259,7 @@ export default function CenaVoluntariosSection() {
     }
     setError(null);
 
-    const nextFlow = getFlowSections(form.participationType);
+    const nextFlow = getFlowSections(form.participationTypes);
     const idx = nextFlow.indexOf(currentSection);
     if (idx >= 0 && idx < nextFlow.length - 1) {
       setCurrentSection(nextFlow[idx + 1]);
@@ -304,21 +329,24 @@ export default function CenaVoluntariosSection() {
     if (form.city.trim()) lines.push(`• Ciudad: ${form.city.trim()}`);
     lines.push(`• Participación: ${getParticipationLabel(form)}`);
 
-    if (form.participationType === 'empresa') {
+    if (form.participationTypes.includes('empresa')) {
       lines.push(`• Empresa: ${form.companyName.trim()}`);
       if (form.companyRole.trim()) {
         lines.push(`• Cargo: ${form.companyRole.trim()}`);
       }
-      if (form.companySupport) {
-        const supportDetail =
-          form.companySupport === 'Otro' && form.companySupportOther.trim()
-            ? `Otro (${form.companySupportOther.trim()})`
-            : form.companySupport;
-        lines.push(`• Tipo de apoyo: ${supportDetail}`);
+      if (form.companySupports.length > 0) {
+        const supports = form.companySupports
+          .map((s) =>
+            s === 'Otro' && form.companySupportOther.trim()
+              ? `Otro (${form.companySupportOther.trim()})`
+              : s
+          )
+          .join(', ');
+        lines.push(`• Tipo de apoyo: ${supports}`);
       }
     }
 
-    if (form.participationType === 'voluntario') {
+    if (form.participationTypes.includes('voluntario')) {
       const areas = form.volunteerAreas
         .map((a) =>
           a === 'Otro' && form.volunteerAreaOther.trim()
@@ -326,7 +354,7 @@ export default function CenaVoluntariosSection() {
             : a
         )
         .join(', ');
-      if (areas) lines.push(`• Área de apoyo: ${areas}`);
+      if (areas) lines.push(`• Área / tipo de apoyo: ${areas}`);
     }
 
     lines.push(`• ¿Participaría de nuevo?: ${form.participateAgain}`);
@@ -598,17 +626,24 @@ export default function CenaVoluntariosSection() {
                       <span>Participación:</span>{' '}
                       <strong>{getParticipationLabel(form)}</strong>
                     </div>
-                    {form.participationType === 'empresa' &&
+                    {form.participationTypes.includes('empresa') &&
                       form.companyName && (
                         <div>
                           <span>Empresa:</span>{' '}
                           <strong>{form.companyName}</strong>
                         </div>
                       )}
-                    {form.participationType === 'voluntario' &&
+                    {form.participationTypes.includes('empresa') &&
+                      form.companySupports.length > 0 && (
+                        <div>
+                          <span>Tipo de apoyo:</span>{' '}
+                          <strong>{form.companySupports.join(', ')}</strong>
+                        </div>
+                      )}
+                    {form.participationTypes.includes('voluntario') &&
                       form.volunteerAreas.length > 0 && (
                         <div>
-                          <span>Área de apoyo:</span>{' '}
+                          <span>Área / tipo de apoyo:</span>{' '}
                           <strong>{form.volunteerAreas.join(', ')}</strong>
                         </div>
                       )}
@@ -750,25 +785,22 @@ export default function CenaVoluntariosSection() {
                           ¿Cómo participaste? <span className="req">*</span>
                         </p>
                         <p className="cena-reg-q-sub">
-                          Elige una opción para mostrarte únicamente las
-                          preguntas que corresponden a tu participación.
+                          Puedes elegir una o varias opciones para mostrarte
+                          únicamente las preguntas que corresponden a tu
+                          participación.
                         </p>
                       </div>
 
                       <div className="cena-reg-radio-list">
                         {PARTICIPATION_OPTIONS.map((opt) => {
-                          const selected = form.participationType === opt.id;
+                          const selected = form.participationTypes.includes(
+                            opt.id
+                          );
                           return (
                             <button
                               key={opt.id}
                               type="button"
-                              onClick={() => {
-                                setForm({
-                                  ...form,
-                                  participationType: opt.id,
-                                });
-                                setError(null);
-                              }}
+                              onClick={() => toggleParticipationType(opt.id)}
                               className={`cena-reg-radio-card ${
                                 selected ? 'selected' : ''
                               }`}
@@ -789,7 +821,7 @@ export default function CenaVoluntariosSection() {
                         })}
                       </div>
 
-                      {form.participationType === 'otro' && (
+                      {form.participationTypes.includes('otro') && (
                         <div className="cena-reg-field">
                           <label htmlFor="arca-cena-part-other">
                             ¿Cómo participaste?{' '}
@@ -850,27 +882,33 @@ export default function CenaVoluntariosSection() {
 
                       <div className="cena-reg-field">
                         <span className="cena-reg-label-span">
-                          Tipo de apoyo
+                          Tipo de apoyo{' '}
+                          <span className="opt">
+                            (puedes elegir uno o varios)
+                          </span>
                         </span>
                         <div className="cena-reg-pill-grid cols-2">
-                          {COMPANY_SUPPORT_OPTIONS.map((type) => (
-                            <button
-                              key={type}
-                              type="button"
-                              onClick={() =>
-                                setForm({ ...form, companySupport: type })
-                              }
-                              className={`cena-reg-pill-btn ${
-                                form.companySupport === type ? 'selected' : ''
-                              }`}
-                            >
-                              {type}
-                            </button>
-                          ))}
+                          {COMPANY_SUPPORT_OPTIONS.map((type) => {
+                            const selected =
+                              form.companySupports.includes(type);
+                            return (
+                              <button
+                                key={type}
+                                type="button"
+                                onClick={() => toggleCompanySupport(type)}
+                                className={`cena-reg-pill-btn ${
+                                  selected ? 'selected' : ''
+                                }`}
+                              >
+                                <span>{type}</span>
+                                {selected && <span>✓</span>}
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
 
-                      {form.companySupport === 'Otro' && (
+                      {form.companySupports.includes('Otro') && (
                         <div className="cena-reg-field">
                           <label htmlFor="arca-cena-support-other">
                             Especifica el tipo de apoyo
@@ -897,10 +935,11 @@ export default function CenaVoluntariosSection() {
                     <div className="cena-reg-fields">
                       <div>
                         <p className="cena-reg-q-title">
-                          ¿En qué área apoyaste?
+                          ¿En qué área o tipo de apoyo participaste?
                         </p>
                         <p className="cena-reg-q-sub">
-                          Puedes seleccionar una o varias áreas.
+                          Puedes seleccionar una o varias opciones (por ejemplo,
+                          si fuiste voluntario y también donaste).
                         </p>
                       </div>
 
